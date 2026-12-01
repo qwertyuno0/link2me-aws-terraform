@@ -13,6 +13,7 @@ provider "aws" {
 resource "aws_ecr_repository" "app" {
   name                 = "link2me"
   image_tag_mutability = "MUTABLE"
+  force_delete = true
 
   image_scanning_configuration {
     scan_on_push = true
@@ -34,10 +35,8 @@ resource "aws_ecr_lifecycle_policy" "app" {
 # ---------- Remote state bucket ----------
 resource "aws_s3_bucket" "tfstate" {
   bucket = "link2me-tfstate-rajvardhan"
+  force_destroy = true
 
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
