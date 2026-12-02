@@ -19,3 +19,8 @@ variable "app_port" {
   type    = number
   default = 3000
 }
+
+variable "private_subnet_cidrs" {
+  type    = list(string)
+  default = []
+}

@@ -34,3 +34,17 @@ resource "aws_iam_instance_profile" "app" {
   name = "${var.name}-app-profile"
   role = aws_iam_role.app.name
 }
+
+resource "aws_iam_role_policy" "read_app_config" {
+  name = "${var.name}-read-app-config"
+  role = aws_iam_role.app.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = var.ssm_parameter_arns
+    }]
+  })
+}

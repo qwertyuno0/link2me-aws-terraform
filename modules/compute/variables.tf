@@ -35,3 +35,18 @@ variable "app_port" {
   type    = number
   default = 3000
 }
+
+
+variable "ssm_parameter_arns" {
+  type = list(string)
+}
+
+variable "ssm_prefix" {
+  type    = string
+  default = "/link2me/dev"
+}
+
+variable "migrate_image_tag" {
+  type    = string
+  default = "migrate"
+}

@@ -13,3 +13,7 @@ output "alb_sg_id" {
 output "app_sg_id" {
   value = aws_security_group.app.id
 }
+
+output "private_subnet_ids" {
+  value = aws_subnet.private[*].id
+}
