@@ -12,3 +12,11 @@ output "ssm_parameter_arns" {
     aws_ssm_parameter.redis_url.arn,
   ]
 }
+
+output "db_instance_id" {
+  value = aws_db_instance.main.identifier
+}
+
+output "redis_cluster_id" {
+  value = aws_elasticache_cluster.main.cluster_id
+}

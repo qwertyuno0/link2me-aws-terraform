@@ -48,3 +48,22 @@ module "database" {
   subnet_ids = module.network.private_subnet_ids
   app_sg_id  = module.network.app_sg_id
 }
+
+
+
+# monitoring module
+
+module "monitoring" {
+  source                  = "../../modules/monitoring"
+  name                    = "link2me-dev"
+  alert_email             = var.alert_email
+  alb_arn_suffix          = module.compute.alb_arn_suffix
+  target_group_arn_suffix = module.compute.target_group_arn_suffix
+  asg_name                = module.compute.asg_name
+  db_instance_id          = module.database.db_instance_id
+  redis_cluster_id        = module.database.redis_cluster_id
+  cpu_threshold           = var.cpu_threshold
+  alb_5xx_threshold       = var.alb_5xx_threshold
+  db_free_storage_bytes   = var.db_free_storage_bytes
+  eval_periods            = var.eval_periods
+}
