@@ -44,7 +44,7 @@ resource "aws_iam_role_policy" "read_app_config" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["ssm:GetParameter"]
-      Resource = var.ssm_parameter_arns
+      Resource = concat(var.ssm_parameter_arns, [aws_ssm_parameter.image_tag.arn, aws_ssm_parameter.migrate_tag.arn])
     }]
   })
 }

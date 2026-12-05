@@ -21,17 +21,19 @@ resource "aws_launch_template" "app" {
     aws ecr get-login-password --region ${data.aws_region.current.region} | docker login --username AWS --password-stdin ${split("/", data.aws_ecr_repository.app.repository_url)[0]}
     DATABASE_URL=$(aws ssm get-parameter --name ${var.ssm_prefix}/DATABASE_URL --with-decryption --region ${data.aws_region.current.region} --query Parameter.Value --output text)
     REDIS_URL=$(aws ssm get-parameter --name ${var.ssm_prefix}/REDIS_URL --region ${data.aws_region.current.region} --query Parameter.Value --output text)
+    IMAGE_TAG=$(aws ssm get-parameter --name ${var.ssm_prefix}/IMAGE_TAG --region ${data.aws_region.current.region} --query Parameter.Value --output text)
+    MIGRATE_TAG=$(aws ssm get-parameter --name ${var.ssm_prefix}/MIGRATE_TAG --region ${data.aws_region.current.region} --query Parameter.Value --output text)
 
     # Create or update the tables. Safe to run on every boot: applied migrations are skipped.
     MIGRATE_URL="$(echo "$DATABASE_URL" | sed 's/?.*//')?sslmode=require&sslaccept=accept_invalid_certs"
     n=0
-    until docker run --rm -e DATABASE_URL="$MIGRATE_URL" ${data.aws_ecr_repository.app.repository_url}:${var.migrate_image_tag} npx prisma migrate deploy; do
+    until docker run --rm -e DATABASE_URL="$MIGRATE_URL" ${data.aws_ecr_repository.app.repository_url}:$MIGRATE_TAG npx prisma migrate deploy; do
       n=$((n+1))
       [ $n -ge 8 ] && exit 1
       sleep 15
     done
 
-    docker run -d --name link2me --restart unless-stopped -p ${var.app_port}:${var.app_port} -e SITE_URL=http://${aws_lb.main.dns_name} -e DATABASE_URL="$DATABASE_URL" -e REDIS_URL="$REDIS_URL" ${data.aws_ecr_repository.app.repository_url}:${var.image_tag}
+    docker run -d --name link2me --restart unless-stopped -p ${var.app_port}:${var.app_port} -e SITE_URL=http://${aws_lb.main.dns_name} -e DATABASE_URL="$DATABASE_URL" -e REDIS_URL="$REDIS_URL" ${data.aws_ecr_repository.app.repository_url}:$IMAGE_TAG
   EOT
   )
 
