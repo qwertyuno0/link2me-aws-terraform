@@ -31,7 +31,7 @@ resource "aws_iam_role" "github_actions" {
   })
 }
 
-# 3. What the role may do: release an image, nothing else
+# 3. What the role may do: check an image, set the version, roll it out
 resource "aws_iam_role_policy" "github_actions" {
   name = "link2me-release"
   role = aws_iam_role.github_actions.id
@@ -40,24 +40,9 @@ resource "aws_iam_role_policy" "github_actions" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "EcrLogin"
+        Sid      = "EcrReadImageAndScan"
         Effect   = "Allow"
-        Action   = "ecr:GetAuthorizationToken"
-        Resource = "*"
-      },
-      {
-        Sid    = "EcrPush"
-        Effect = "Allow"
-        Action = [
-          "ecr:BatchCheckLayerAvailability",
-          "ecr:BatchGetImage",
-          "ecr:CompleteLayerUpload",
-          "ecr:DescribeImages",
-          "ecr:GetDownloadUrlForLayer",
-          "ecr:InitiateLayerUpload",
-          "ecr:PutImage",
-          "ecr:UploadLayerPart",
-        ]
+        Action   = ["ecr:DescribeImages", "ecr:DescribeImageScanFindings"]
         Resource = aws_ecr_repository.app.arn
       },
       {
