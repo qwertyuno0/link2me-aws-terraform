@@ -6,3 +6,4 @@
 crash.log
 modules/**/.terraform.lock.hcl
 modules/**/.terraform/
+*.swp

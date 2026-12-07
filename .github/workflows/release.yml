@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag already in ECR (for example v3). Use an older tag to roll back."
+        required: true
+      migrate_tag:
+        description: "Migration image tag (empty means migrate-<image_tag>)"
+        required: false
+        default: ""
+
+concurrency:
+  group: link2me-deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  REPOSITORY: link2me
+  ASG_NAME: link2me-dev-asg
+  ALB_NAME: link2me-dev-alb
+  TARGET_GROUP: link2me-dev-tg
+  SSM_PREFIX: /link2me/dev
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Validate the tags
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+          INPUT_MIGRATE_TAG: ${{ inputs.migrate_tag }}
+        run: |
+          pattern='^[A-Za-z0-9._-]{1,100}$'
+          [[ "$INPUT_IMAGE_TAG" =~ $pattern ]] || { echo "::error::Invalid image tag"; exit 1; }
+          MIGRATE="${INPUT_MIGRATE_TAG:-migrate-$INPUT_IMAGE_TAG}"
+          [[ "$MIGRATE" =~ $pattern ]] || { echo "::error::Invalid migrate tag"; exit 1; }
+          echo "IMAGE_TAG=$INPUT_IMAGE_TAG" >> "$GITHUB_ENV"
+          echo "MIGRATE_TAG=$MIGRATE" >> "$GITHUB_ENV"
+
+      - name: Log in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check that both images are in ECR
+        run: |
+          for tag in "$IMAGE_TAG" "$MIGRATE_TAG"; do
+            aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$tag" > /dev/null \
+              || { echo "::error::$REPOSITORY:$tag is not in ECR. Push it first with scripts/push-image.sh"; exit 1; }
+          done
+
+      - name: Security gate (ECR scan must show no critical findings)
+        run: |
+          aws ecr wait image-scan-complete --repository-name "$REPOSITORY" --image-id imageTag="$IMAGE_TAG"
+          CRITICAL=$(aws ecr describe-image-scan-findings --repository-name "$REPOSITORY" --image-id imageTag="$IMAGE_TAG" --query 'imageScanFindings.findingSeverityCounts.CRITICAL' --output text)
+          echo "Critical findings: $CRITICAL"
+          if [ "$CRITICAL" != "None" ] && [ "$CRITICAL" -gt 0 ]; then
+            echo "::error::$CRITICAL critical vulnerabilities found. Release blocked."
+            exit 1
+          fi
+
+      - name: Set the version the servers will use
+        run: |
+          aws ssm put-parameter --name "$SSM_PREFIX/IMAGE_TAG" --value "$IMAGE_TAG" --type String --overwrite
+          aws ssm put-parameter --name "$SSM_PREFIX/MIGRATE_TAG" --value "$MIGRATE_TAG" --type String --overwrite
+
+      - name: Start the rolling replacement
+        run: |
+          ID=$(aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME" --preferences '{"MinHealthyPercentage":66,"InstanceWarmup":180}' --query InstanceRefreshId --output text)
+          echo "REFRESH_ID=$ID" >> "$GITHUB_ENV"
+          echo "Started refresh $ID"
+
+      - name: Wait for the rollout
+        run: |
+          for i in $(seq 1 90); do
+            STATUS=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "$ASG_NAME" --instance-refresh-ids "$REFRESH_ID" --query 'InstanceRefreshes[0].Status' --output text)
+            echo "[$i] rollout status: $STATUS"
+            case "$STATUS" in
+              Successful) exit 0 ;;
+              Failed|Cancelled|RollbackFailed|RollbackSuccessful)
+                echo "::error::Rollout ended as $STATUS"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::Rollout did not finish in time"; exit 1
+
+      - name: Smoke test
+        run: |
+          DNS=$(aws elbv2 describe-load-balancers --names "$ALB_NAME" --query 'LoadBalancers[0].DNSName' --output text)
+          curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "http://$DNS/" -o /dev/null
+          echo "The site answers"
+          TG_ARN=$(aws elbv2 describe-target-groups --names "$TARGET_GROUP" --query 'TargetGroups[0].TargetGroupArn' --output text)
+          HEALTHY=$(aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy'])" --output text)
+          echo "Healthy targets: $HEALTHY"
+          [ "$HEALTHY" -ge 3 ] || { echo "::error::Expected 3 healthy targets"; exit 1; }
