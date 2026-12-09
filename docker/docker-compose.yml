@@ -25,7 +25,8 @@ services:
 
   migrate:
     build:
-      context: .
+      context: ../../link2me
+      dockerfile: ../link2me-infra/docker/Dockerfile
       target: builder
     command: npx prisma migrate deploy
     environment:
@@ -35,7 +36,9 @@ services:
         condition: service_healthy
 
   app:
-    build: .
+    build: 
+      context: ../../link2me
+      dockerfile: ../link2me-infra/docker/Dockerfile
     ports:
       - "3000:3000"
     environment:
