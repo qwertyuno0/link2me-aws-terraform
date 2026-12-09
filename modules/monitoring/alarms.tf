@@ -7,7 +7,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
   period              = 60
   statistic           = "Sum"
   threshold           = var.alb_5xx_threshold
-  alarm_description   = "The app is returing server errors (5xx)"
+  alarm_description   = "The app is returning server errors (5xx)"
   dimensions          = { LoadBalancer = var.alb_arn_suffix }
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
@@ -27,7 +27,7 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
   }
   statistic           = "Maximum"
   period              = 60
-  evaluation_periods  = var.eval_periods
+  evaluation_periods  = 5
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"

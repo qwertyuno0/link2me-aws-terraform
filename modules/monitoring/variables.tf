@@ -28,12 +28,12 @@ variable "redis_cluster_id" {
 
 variable "cpu_threshold" {
   type    = number
-  default = 50
+  default = 80
 }
 
 variable "alb_5xx_threshold" {
   type    = number
-  default = 5
+  default = 10
 }
 
 variable "db_free_storage_bytes" {
@@ -43,5 +43,5 @@ variable "db_free_storage_bytes" {
 
 variable "eval_periods" {
   type    = number
-  default = 2
+  default = 3
 }
