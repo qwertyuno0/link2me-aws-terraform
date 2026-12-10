@@ -194,7 +194,7 @@ A single `terraform apply` creates **44 resources** from scratch.
 
 Database migrations run automatically when the server boots, so a brand new environment needs no manual database step.
 
-![Terraform apply output](docs/images/04-terraform-apply.png)
+![Terraform apply output](docs/images/10-migrations.png)
 
 ---
 
@@ -301,13 +301,16 @@ cd link2me-aws-terraform
 
 `up.sh` creates the bootstrap stack (ECR and state bucket), pushes the images, applies the `dev` environment and prints the ALB URL. Wait about 5 minutes for the servers to boot, then open the URL.
 
+![up.sh creating the full environment](docs/images/08-up-script.png)
+
+
 ### Tear everything down
 
 ```bash
 ./scripts/down.sh
 ```
 
-![up.sh output with the ALB URL](docs/images/08-up-script.png)
+![up.sh output with the ALB URL](docs/images/11-down-script.png)
 
 ---
 
@@ -331,7 +334,7 @@ cd link2me-aws-terraform
 
 Run the same workflow again with an **older tag**. I tested this by releasing `v2-single` after `v3`: the instances were replaced one by one, all 3 came back healthy and the site worked.
 
-![Rollback test](docs/images/09-rollback.png)
+![Rollback test](docs/images/09-rollback-test.png)
 
 ---
 
