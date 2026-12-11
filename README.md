@@ -49,38 +49,6 @@ A complete DevOps setup for **Link2me**, a URL shortener built with Next.js, Pos
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    User([User]) --> ALB[Application Load Balancer]
-
-    subgraph VPC[VPC - ap-south-1]
-        subgraph Public[Public subnets]
-            ALB
-        end
-        subgraph Private[Private subnets]
-            subgraph ASG[Auto Scaling Group]
-                EC2A[EC2 #1<br/>Link2me container]
-                EC2B[EC2 #2<br/>Link2me container]
-                EC2C[EC2 #3<br/>Link2me container]
-            end
-            RDS[(RDS PostgreSQL)]
-            REDIS[(ElastiCache Redis)]
-        end
-    end
-
-    ALB --> EC2A & EC2B & EC2C
-    EC2A & EC2B & EC2C --> RDS
-    EC2A & EC2B & EC2C --> REDIS
-
-    ECR[(Amazon ECR)] -. pull image .-> EC2A & EC2B & EC2C
-    SSM[SSM Parameter Store<br/>image tag] -. read tag .-> EC2A & EC2B & EC2C
-
-    GH[GitHub Actions<br/>Release workflow] -- OIDC --> AWS[(AWS IAM role)]
-    GH -- update tag + rolling replacement --> SSM
-    GH -- verify and scan --> ECR
-
-    CW[CloudWatch alarms + dashboard] --> SNS[SNS topic] --> Mail([Email alert])
-```
 
 ![Architecture diagram](docs/images/02-architecture.png)
 
